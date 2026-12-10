@@ -56,3 +56,8 @@ Backup of *.doc*
 *.~vsd*
 
 # End of https://www.toptal.com/developers/gitignore/api/macos,microsoftoffice
+
+### ios-project-generator ###
+# Default output of ./generate.sh when run from the repo root.
+# Generate test projects in a temp dir instead: ./generate.sh --output-dir "$(mktemp -d)"
+/MyApp/

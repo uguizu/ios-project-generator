@@ -12,13 +12,13 @@ A self-contained bash script (`generate.sh`) that interactively generates iOS/Sw
 - `lib/git.sh` — Git init and post-generation summary
 - `lib/m3_engine.js` — Bundled M3 color algorithm (JavaScriptCore, run via `osascript`)
 - `lib/templates/` — Heredoc template generators:
-  - `project_yml.sh`, `gitignore.sh`, `swift_sources.sh`, `colors.sh`, `tests.sh`, `claude_md.sh`, `readme.sh`, `fastlane.sh`
+  - `project_yml.sh`, `gitignore.sh`, `swift_sources.sh`, `colors.sh`, `tests.sh`, `claude_md.sh`, `readme.sh`, `fastlane.sh`, `claude_hooks.sh`
 
 ## How It Works
 1. User runs `./generate.sh`
 2. Script prompts for: project name, display name, primary color (6 presets + custom hex), org name, bundle ID prefix, deployment target, Swift version, output dir, QA target (Y/n), Dev target (Y/n), Fastlane (Y/n)
 3. Validates all inputs (project name format, bundle ID format, deployment target >= 15.0)
-4. Generates a complete project directory with: `project.yml`, `.gitignore`, SwiftUI source files, test files, `CLAUDE.md`, `README.md`, Fastlane automation with wrapper scripts (optional)
+4. Generates a complete project directory with: `project.yml`, `.gitignore`, SwiftUI source files, test files, `CLAUDE.md`, `README.md`, Claude Code hooks (`.claude/`), Fastlane automation with wrapper scripts (optional)
 5. Optionally initializes a git repo with initial commit
 
 ## Modifying Templates
@@ -30,6 +30,7 @@ Each template lives in its own file under `lib/templates/`:
 - `lib/templates/claude_md.sh` — `generate_claude_md()` — project intelligence file
 - `lib/templates/readme.sh` — `generate_readme()` — project README with setup and script docs
 - `lib/templates/fastlane.sh` — `generate_fastlane()` — Fastlane automation (Gemfile, Appfile, Matchfile, Fastfile) and wrapper scripts
+- `lib/templates/claude_hooks.sh` — `generate_claude_hooks()` — Claude Code hooks (`.claude/settings.json`, `.claude/hooks/*.sh`)
 
 ## Multi-Target Architecture
 Generated projects support three app targets (QA and Dev are optional, default: yes):
@@ -56,6 +57,14 @@ Generated projects optionally include Fastlane automation (default: yes):
 
 CLI arg: `--fastlane <yes/no>`. Global var: `FASTLANE`. Follows the same optional-feature pattern as QA/Dev targets.
 
+## Claude Code Hooks
+Every generated project gets a `.claude/` directory (always generated, no CLI flag):
+- `.claude/settings.json` — registers hooks via `"$CLAUDE_PROJECT_DIR"/.claude/hooks/...` so they work from any cwd
+- `.claude/hooks/format-swift.sh` — `PostToolUse` (Edit|Write): `xcrun swift-format --in-place` on edited `.swift` files
+- `.claude/hooks/xcodegen.sh` — `Stop`: `cd` to the project root and run `xcodegen generate`; exits 2 on failure (Claude sees the error), exits 1 when `stop_hook_active` is already true (no infinite loop)
+
+Both hooks must exit 0 silently when their tool (`swift-format`, `xcodegen`, `python3`) is missing, and stay bash 3.2 compatible. The generated `.gitignore` excludes `.claude/settings.local.json`.
+
 ## Compatibility
 - Targets macOS bash 3.2 (ships with macOS) — no bash 4+ features used
 - Custom hex colors use `osascript -l JavaScript` (JavaScriptCore, ships with macOS) to run the bundled M3 engine
@@ -69,8 +78,9 @@ CLI arg: `--fastlane <yes/no>`. Global var: `FASTLANE`. Follows the same optiona
 
 ## Testing Changes
 ```bash
-./generate.sh          # Run interactively, accept defaults or customize
-cd MyApp               # Enter generated project
+OUT=$(mktemp -d)                         # Never generate test projects inside this repo
+./generate.sh --defaults --output-dir "$OUT"
+cd "$OUT/MyApp"        # Enter generated project
 xcodegen generate      # Generate Xcode project from project.yml
 open MyApp.xcodeproj   # Open in Xcode and verify it builds
 ```
