@@ -38,6 +38,9 @@ fastlane/screenshots/**/*.png
 fastlane/test_output
 fastlane/README.md
 
+# Claude Code — per-developer local settings (shared hooks live in settings.json)
+.claude/settings.local.json
+
 # Secrets / Environment
 .env
 *.xcconfig.local

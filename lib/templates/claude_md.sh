@@ -13,12 +13,19 @@ ${PROJECT_NAME} is an iOS application built with SwiftUI targeting iOS ${DEPLOYM
 ## First Principles — What We Do NOT Do
 - **No UIKit** — SwiftUI only. No Storyboards, no XIBs, no UIKit view controllers.
 - **No CocoaPods / Carthage** — Use Swift Package Manager exclusively for dependencies.
-- **No manual .xcodeproj edits** — Always modify \`project.yml\` and run \`xcodegen generate\`.
+- **No manual .xcodeproj edits** — Always modify \`project.yml\`. The Claude Code xcodegen hook regenerates the project automatically at the end of each turn.
 
 ## Build System
 - **Project Generation**: XcodeGen (\`project.yml\` is the source of truth)
-- Regenerate project: \`xcodegen generate\`
+- Regenerate project: handled automatically by the \`.claude/hooks/xcodegen.sh\` Stop hook (see "Claude Code Hooks" below). Manual fallback: \`xcodegen generate\`.
 - Open project: \`open ${PROJECT_NAME}.xcodeproj\`
+
+## Claude Code Hooks
+
+This project ships with hooks in \`.claude/settings.json\` that keep the project tidy without manual intervention. Both fail silently when their underlying tool isn't installed, so contributors who don't have them are never blocked.
+
+- **Auto-format Swift files** (\`.claude/hooks/format-swift.sh\`, PostToolUse) — every Edit/Write to a \`.swift\` file runs \`xcrun swift-format --in-place\`. No need to manually invoke a formatter.
+- **Auto-regenerate Xcode project** (\`.claude/hooks/xcodegen.sh\`, Stop) — runs \`xcodegen generate\` once at the end of every turn, after all file changes are complete. A failing \`xcodegen generate\` (e.g. malformed \`project.yml\`) surfaces as a hook error so it can be fixed immediately.
 
 ## Architecture
 - SwiftUI app lifecycle (@main)
@@ -255,7 +262,7 @@ The scope is optional but recommended. Common scopes:
 
 ## Dependencies
 - Managed via Swift Package Manager
-- Add packages to the \`packages\` section in \`project.yml\`, then run \`xcodegen generate\`
+- Add packages to the \`packages\` section in \`project.yml\`. The xcodegen Stop hook regenerates the project at the end of the Claude turn; you can also run \`xcodegen generate\` manually.
 
 ## Key Files
 - \`project.yml\` — XcodeGen project specification (SOURCE OF TRUTH)
@@ -283,6 +290,9 @@ EOF
     cat <<EOF >> "${base_dir}/CLAUDE.md"
 - \`Sources/Resources/ThemeColors.swift\` — Material 3 UIColor definitions (light/dark)
 - \`Sources/Resources/Color+ThemeColors.swift\` — SwiftUI Color wrappers (\`Color.Theme.xxx\`)
+- \`.claude/settings.json\` — Claude Code hook configuration
+- \`.claude/hooks/format-swift.sh\` — auto-formats Swift files via \`xcrun swift-format\`
+- \`.claude/hooks/xcodegen.sh\` — Stop hook that auto-runs \`xcodegen generate\` at end of turn
 EOF
 
     # Fastlane section (conditional)

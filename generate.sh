@@ -17,6 +17,7 @@ source "${SCRIPT_DIR}/lib/templates/tests.sh"
 source "${SCRIPT_DIR}/lib/templates/claude_md.sh"
 source "${SCRIPT_DIR}/lib/templates/readme.sh"
 source "${SCRIPT_DIR}/lib/templates/fastlane.sh"
+source "${SCRIPT_DIR}/lib/templates/claude_hooks.sh"
 source "${SCRIPT_DIR}/lib/git.sh"
 
 # ─── Argument Parsing ─────────────────────────────────────────────────────────
@@ -112,7 +113,7 @@ parse_arguments() {
 # ─── Main ─────────────────────────────────────────────────────────────────────
 
 main() {
-    local total_steps=12
+    local total_steps=13
 
     parse_arguments "$@"
 
@@ -176,6 +177,10 @@ main() {
     print_step 12 $total_steps "Generating README.md..."
     generate_readme "$base_dir"
     print_success "README.md generated."
+
+    print_step 13 $total_steps "Generating Claude Code hooks..."
+    generate_claude_hooks "$base_dir"
+    print_success "Claude Code hooks generated."
 
     if [[ "$FASTLANE" == "yes" ]]; then
         print_step $total_steps $total_steps "Generating Fastlane automation..."
