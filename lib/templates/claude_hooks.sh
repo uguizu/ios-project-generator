@@ -2,9 +2,12 @@
 # ─── Claude Code Hooks ───────────────────────────────────────────────────────
 # Generates .claude/settings.json plus two hook scripts:
 #   - format-swift.sh: PostToolUse hook that auto-formats .swift files via
-#                      `xcrun swift-format` after each Edit/Write.
-#   - xcodegen.sh:     Stop hook that re-runs `xcodegen generate` once at end
-#                      of turn, surfacing parse errors back to Claude.
+#                      `xcrun swift-format` after each Edit/MultiEdit/Write.
+#   - xcodegen.sh:     Stop hook that re-runs `xcodegen generate --use-cache`
+#                      once at end of turn, surfacing parse errors to Claude.
+# It also writes a project-root .swift-format whose settings match the Swift
+# templates (4-space indent, 120 columns, ...) so formatting an edited file
+# does not reflow code that was already there.
 # Both hooks fail silently when their underlying tool is missing, so a
 # developer without swift-format or xcodegen installed is never blocked.
 
@@ -16,6 +19,7 @@ generate_claude_hooks() {
     _generate_claude_settings "$base_dir"
     _generate_format_hook "$base_dir"
     _generate_xcodegen_hook "$base_dir"
+    _generate_swift_format_config "$base_dir"
 
     chmod +x "${base_dir}/.claude/hooks/"*.sh
 }
@@ -30,7 +34,7 @@ _generate_claude_settings() {
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Edit|Write",
+        "matcher": "Edit|MultiEdit|Write",
         "hooks": [
           { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/format-swift.sh" }
         ]
@@ -92,7 +96,13 @@ _generate_xcodegen_hook() {
 # Stop hook: run `xcodegen generate` once at the end of every Claude turn so
 # the .xcodeproj stays in sync after any file additions or project.yml edits.
 # Running once per turn (instead of on every Edit/Write) avoids redundant
-# regeneration when Claude makes multiple changes in a single response.
+# regeneration when Claude makes multiple changes in a single response, and
+# --use-cache skips it entirely when neither project.yml nor the source file
+# list changed (the cache lives in ~/.xcodegen/cache, outside the project).
+#
+# This hook only fires after the turn ends. Within a turn, run
+# `xcodegen generate` manually before any xcodebuild if files were added,
+# removed or renamed, or project.yml changed.
 #
 # Failure modes:
 #   - xcodegen not installed → silent exit 0 (does not block Claude).
@@ -117,7 +127,7 @@ project_dir="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 cd "$project_dir" 2>/dev/null || exit 0
 [[ -f project.yml ]] || exit 0
 
-if ! output=$(xcodegen generate 2>&1); then
+if ! output=$(xcodegen generate --use-cache 2>&1); then
     printf '%s\n' "$output" >&2
     if [[ "$stop_hook_active" == "1" ]]; then
         exit 1
@@ -127,4 +137,28 @@ fi
 
 exit 0
 HOOK
+}
+
+# ─── .swift-format ───────────────────────────────────────────────────────────
+
+_generate_swift_format_config() {
+    local base_dir="$1"
+
+    # Matches the generated Swift templates so the format hook only touches
+    # what Claude changed: 4-space indent, 120 columns, single space before
+    # trailing comments, `private extension` and `@testable import` kept as
+    # written. swift-format finds this file by searching upward from the
+    # edited file.
+    cat <<'JSON' > "${base_dir}/.swift-format"
+{
+  "version": 1,
+  "indentation": { "spaces": 4 },
+  "lineLength": 120,
+  "spacesBeforeEndOfLineComments": 1,
+  "rules": {
+    "NoAccessLevelOnExtensionDeclaration": false,
+    "OrderedImports": false
+  }
+}
+JSON
 }

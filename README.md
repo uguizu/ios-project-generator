@@ -164,6 +164,7 @@ MyApp/
 ├── .gitignore
 ├── CLAUDE.md                            # AI assistant instructions
 ├── README.md                            # Project documentation
+├── .swift-format                        # swift-format config matching the generated code style
 ├── .claude/                             # Claude Code configuration
 │   ├── settings.json                    # Hook registration (PostToolUse + Stop)
 │   └── hooks/
@@ -344,8 +345,10 @@ Every generated project ships with [Claude Code](https://claude.com/claude-code)
 
 | Hook | Event | What it does |
 |------|-------|--------------|
-| `.claude/hooks/format-swift.sh` | `PostToolUse` (Edit/Write) | Runs `xcrun swift-format --in-place` on the edited `.swift` file |
-| `.claude/hooks/xcodegen.sh` | `Stop` | Runs `xcodegen generate` from the project root once per turn; a failure is reported back to Claude so it can fix `project.yml` |
+| `.claude/hooks/format-swift.sh` | `PostToolUse` (Edit/MultiEdit/Write) | Runs `xcrun swift-format --in-place` on the edited `.swift` file, using the generated `.swift-format` (4-space indent, 120 columns) so untouched code isn't reflowed |
+| `.claude/hooks/xcodegen.sh` | `Stop` | Runs `xcodegen generate --use-cache` from the project root after each turn ends; a failure is reported back to Claude so it can fix `project.yml` |
+
+The Stop hook only runs after a turn ends, so the generated `CLAUDE.md` tells Claude to run `xcodegen generate` itself before building in a turn that added, removed or renamed files or changed `project.yml`.
 
 Both hooks exit silently when `swift-format` or `xcodegen` is not installed, so they never block contributors without those tools. To avoid an endless loop, `xcodegen.sh` only blocks Claude once per turn; a repeated failure is surfaced as a non-blocking error. Per-developer overrides belong in `.claude/settings.local.json`, which the generated `.gitignore` excludes.
 

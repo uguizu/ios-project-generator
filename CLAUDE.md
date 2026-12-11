@@ -60,8 +60,11 @@ CLI arg: `--fastlane <yes/no>`. Global var: `FASTLANE`. Follows the same optiona
 ## Claude Code Hooks
 Every generated project gets a `.claude/` directory (always generated, no CLI flag):
 - `.claude/settings.json` — registers hooks via `"$CLAUDE_PROJECT_DIR"/.claude/hooks/...` so they work from any cwd
-- `.claude/hooks/format-swift.sh` — `PostToolUse` (Edit|Write): `xcrun swift-format --in-place` on edited `.swift` files
-- `.claude/hooks/xcodegen.sh` — `Stop`: `cd` to the project root and run `xcodegen generate`; exits 2 on failure (Claude sees the error), exits 1 when `stop_hook_active` is already true (no infinite loop)
+- `.claude/hooks/format-swift.sh` — `PostToolUse` (Edit|MultiEdit|Write): `xcrun swift-format --in-place` on edited `.swift` files
+- `.claude/hooks/xcodegen.sh` — `Stop`: `cd` to the project root and run `xcodegen generate --use-cache` (cache lives in `~/.xcodegen/cache`, still regenerates on file add/remove/rename); exits 2 on failure (Claude sees the error), exits 1 when `stop_hook_active` is already true (no infinite loop)
+- `.swift-format` — matches the Swift templates (4-space indent, 120 columns, 1 space before trailing comments, `private extension` and `@testable import` kept). If you change Swift template style, keep this config in sync so the format hook stays a no-op on untouched code.
+
+The Stop hook only runs after a turn ends, so the generated `CLAUDE.md` must keep telling Claude to run `xcodegen generate` itself before `xcodebuild` in a turn that added/removed/renamed files or changed `project.yml`.
 
 Both hooks must exit 0 silently when their tool (`swift-format`, `xcodegen`, `python3`) is missing, and stay bash 3.2 compatible. The generated `.gitignore` excludes `.claude/settings.local.json`.
 

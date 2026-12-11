@@ -163,7 +163,7 @@ enum HTTPTask {
 
 /// Parameter encoding strategies
 enum ParameterEncoding {
-    case url  // Query string (GET)
+    case url // Query string (GET)
     case json // Request body (POST/PUT/PATCH)
 }
 
