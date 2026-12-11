@@ -1,0 +1,7 @@
+# ShellCheck configuration for this repo.
+#
+# generate.sh sources its modules through "${SCRIPT_DIR}/lib/..." so it works
+# from any working directory. Those paths are intentionally non-constant, so
+# ShellCheck can't follow them (SC1090/SC1091). Every module under lib/ and
+# lib/templates/ is linted directly in CI instead.
+disable=SC1090,SC1091
