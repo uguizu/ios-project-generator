@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show shellcheck version
+        run: shellcheck --version
+
+      - name: Lint shell scripts
+        run: shellcheck generate.sh lib/*.sh lib/templates/*.sh
+
+  generate:
+    name: generate + xcodegen
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate project with defaults
+        run: |
+          OUTPUT_DIR="${RUNNER_TEMP}/generated"
+          mkdir -p "$OUTPUT_DIR"
+          # stdin is closed so any unexpected prompt fails fast instead of hanging.
+          ./generate.sh --defaults --output-dir "$OUTPUT_DIR" < /dev/null
+          echo "PROJECT_DIR=${OUTPUT_DIR}/MyApp" >> "$GITHUB_ENV"
+
+      - name: Verify no git repository was initialized
+        run: |
+          if [ -e "${PROJECT_DIR}/.git" ]; then
+            echo "::error::--defaults should not initialize a git repository"
+            exit 1
+          fi
+
+      - name: Run xcodegen
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          xcodegen generate
+          test -d MyApp.xcodeproj || { echo "::error::MyApp.xcodeproj was not generated"; exit 1; }
