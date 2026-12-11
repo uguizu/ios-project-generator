@@ -12,6 +12,7 @@
 - 📦 **Zero Dependencies** — Pure bash, runs on macOS with native tools (osascript for M3 colors)
 - 🚀 **XcodeGen Integration** — Project configuration as code (`project.yml`)
 - 🚀 **Fastlane Automation** — Optional Fastlane setup for certificates, IPA builds, and TestFlight uploads
+- 🤖 **Claude Code Hooks** — `.claude/` hooks that auto-format Swift files and keep the Xcode project in sync with `project.yml`
 - 🎯 **CLI Support** — Interactive mode, defaults mode, or full parameter injection for automation
 - 💅 **Beautiful UI** — Color-coded prompts with icons and enhanced formatting
 
@@ -163,6 +164,12 @@ MyApp/
 ├── .gitignore
 ├── CLAUDE.md                            # AI assistant instructions
 ├── README.md                            # Project documentation
+├── .swift-format                        # swift-format config matching the generated code style
+├── .claude/                             # Claude Code configuration
+│   ├── settings.json                    # Hook registration (PostToolUse + Stop)
+│   └── hooks/
+│       ├── format-swift.sh              # Formats edited .swift files (xcrun swift-format)
+│       └── xcodegen.sh                  # Runs xcodegen generate at end of each turn
 ├── Gemfile                              # Fastlane dependencies (optional)
 ├── scripts/                             # Developer-friendly wrapper scripts (optional)
 │   ├── setup.sh                         # Install deps & generate Xcode project
@@ -332,6 +339,19 @@ The Matchfile automatically includes bundle IDs for all enabled targets (Product
 ./generate.sh --defaults --fastlane no
 ```
 
+### Claude Code Hooks
+
+Every generated project ships with [Claude Code](https://claude.com/claude-code) hooks in `.claude/settings.json`:
+
+| Hook | Event | What it does |
+|------|-------|--------------|
+| `.claude/hooks/format-swift.sh` | `PostToolUse` (Edit/MultiEdit/Write) | Runs `xcrun swift-format --in-place` on the edited `.swift` file, using the generated `.swift-format` (4-space indent, 120 columns) so untouched code isn't reflowed |
+| `.claude/hooks/xcodegen.sh` | `Stop` | Runs `xcodegen generate --use-cache` from the project root after each turn ends; a failure is reported back to Claude so it can fix `project.yml` |
+
+The Stop hook only runs after a turn ends, so the generated `CLAUDE.md` tells Claude to run `xcodegen generate` itself before building in a turn that added, removed or renamed files or changed `project.yml`.
+
+Both hooks exit silently when `swift-format` or `xcodegen` is not installed, so they never block contributors without those tools. To avoid an endless loop, `xcodegen.sh` only blocks Claude once per turn; a repeated failure is surfaced as a non-blocking error. Per-developer overrides belong in `.claude/settings.local.json`, which the generated `.gitignore` excludes.
+
 ### Testing
 
 Generated projects include test targets with mock implementations:
@@ -376,7 +396,8 @@ ios-start-script/
 │       ├── tests.sh
 │       ├── claude_md.sh
 │       ├── readme.sh              # Project README
-│       └── fastlane.sh            # Fastlane automation & scripts
+│       ├── fastlane.sh            # Fastlane automation & scripts
+│       └── claude_hooks.sh        # Claude Code hooks (.claude/)
 └── CLAUDE.md                      # Project instructions
 ```
 
@@ -385,10 +406,10 @@ ios-start-script/
 1. **New Template:** Create function in `lib/templates/` and call from `generate.sh`
 2. **New Validation:** Add to `lib/validation.sh`
 3. **New Prompt:** Add to `lib/prompts.sh`
-4. **Test Changes:**
+4. **Test Changes** (generate into a temp dir so test output never lands in this repo):
    ```bash
-   ./generate.sh
-   cd TestProject
+   ./generate.sh --defaults --name TestProject --output-dir "$(mktemp -d)"
+   cd <printed output dir>/TestProject
    xcodegen generate
    xcodebuild -scheme TestProject -sdk iphonesimulator build
    ```

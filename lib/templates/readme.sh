@@ -168,5 +168,14 @@ xcodebuild -scheme ${PROJECT_NAME} -configuration Debug build
 xcodebuild -scheme ${PROJECT_NAME} -configuration Debug \\
   -destination 'platform=iOS Simulator,name=iPhone 16' test
 \`\`\`
+
+## Claude Code Integration
+
+This project includes [Claude Code](https://claude.com/claude-code) hooks under \`.claude/\` that automate two routine tasks while editing:
+
+- **Swift formatting** — \`.swift\` files are formatted in place via \`xcrun swift-format\` after every edit (PostToolUse hook), using the project-root \`.swift-format\` config (4-space indent, 120 columns) so only edited code changes. The same config applies if you run \`swift-format\` yourself.
+- **Xcode project regeneration** — \`xcodegen generate --use-cache\` runs once after each Claude turn ends (Stop hook), so the \`.xcodeproj\` stays in sync after any \`project.yml\` edit or new source file. It is skipped when nothing relevant changed.
+
+Both hooks fail silently if their underlying tool isn't installed, so contributors who don't use Claude Code (or don't have \`xcodegen\` / \`swift-format\` available) are unaffected. See \`CLAUDE.md\` for details.
 EOF
 }

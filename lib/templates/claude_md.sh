@@ -13,12 +13,19 @@ ${PROJECT_NAME} is an iOS application built with SwiftUI targeting iOS ${DEPLOYM
 ## First Principles — What We Do NOT Do
 - **No UIKit** — SwiftUI only. No Storyboards, no XIBs, no UIKit view controllers.
 - **No CocoaPods / Carthage** — Use Swift Package Manager exclusively for dependencies.
-- **No manual .xcodeproj edits** — Always modify \`project.yml\` and run \`xcodegen generate\`.
+- **No manual .xcodeproj edits** — Always modify \`project.yml\` and run \`xcodegen generate\`. The Claude Code Stop hook also regenerates the project, but only after your turn ends.
 
 ## Build System
 - **Project Generation**: XcodeGen (\`project.yml\` is the source of truth)
-- Regenerate project: \`xcodegen generate\`
+- Regenerate project: \`xcodegen generate\`. **Run it yourself before any \`xcodebuild\` in a turn where you added, removed or renamed files or changed \`project.yml\`** — sources are plain folder groups, so new files are not part of the \`.xcodeproj\` until xcodegen runs. The \`.claude/hooks/xcodegen.sh\` Stop hook regenerates again at the end of every turn as a safety net (see "Claude Code Hooks" below).
 - Open project: \`open ${PROJECT_NAME}.xcodeproj\`
+
+## Claude Code Hooks
+
+This project ships with hooks in \`.claude/settings.json\`. Both fail silently when their underlying tool isn't installed, so contributors who don't have them are never blocked.
+
+- **Auto-format Swift files** (\`.claude/hooks/format-swift.sh\`, PostToolUse) — every Edit/MultiEdit/Write to a \`.swift\` file runs \`xcrun swift-format --in-place\` using the project's \`.swift-format\` config (4-space indent, 120 columns, matching the existing code). No need to manually invoke a formatter.
+- **Regenerate Xcode project at end of turn** (\`.claude/hooks/xcodegen.sh\`, Stop) — runs \`xcodegen generate --use-cache\` once, **after the turn ends**, so the \`.xcodeproj\` is in sync for the next turn and for Xcode. It does **not** run between your tool calls: within a turn, run \`xcodegen generate\` yourself before building or testing if you added, removed or renamed files or changed \`project.yml\`. A failing \`xcodegen generate\` (e.g. malformed \`project.yml\`) surfaces as a hook error so it can be fixed immediately.
 
 ## Architecture
 - SwiftUI app lifecycle (@main)
@@ -160,6 +167,9 @@ extension SampleAPI: Endpoint {
 
 ## Build & Test Commands
 \`\`\`bash
+# Regenerate first if this turn added/removed/renamed files or changed project.yml
+xcodegen generate
+
 # Build Production
 xcodebuild -scheme ${PROJECT_NAME} -configuration Debug build
 
@@ -255,7 +265,7 @@ The scope is optional but recommended. Common scopes:
 
 ## Dependencies
 - Managed via Swift Package Manager
-- Add packages to the \`packages\` section in \`project.yml\`, then run \`xcodegen generate\`
+- Add packages to the \`packages\` section in \`project.yml\`, then run \`xcodegen generate\` before building (the Stop hook only regenerates after the turn ends).
 
 ## Key Files
 - \`project.yml\` — XcodeGen project specification (SOURCE OF TRUTH)
@@ -283,6 +293,10 @@ EOF
     cat <<EOF >> "${base_dir}/CLAUDE.md"
 - \`Sources/Resources/ThemeColors.swift\` — Material 3 UIColor definitions (light/dark)
 - \`Sources/Resources/Color+ThemeColors.swift\` — SwiftUI Color wrappers (\`Color.Theme.xxx\`)
+- \`.claude/settings.json\` — Claude Code hook configuration
+- \`.claude/hooks/format-swift.sh\` — auto-formats Swift files via \`xcrun swift-format\`
+- \`.claude/hooks/xcodegen.sh\` — Stop hook that runs \`xcodegen generate --use-cache\` after each turn ends
+- \`.swift-format\` — swift-format config matching the code style (4-space indent, 120 columns)
 EOF
 
     # Fastlane section (conditional)
