@@ -5,6 +5,9 @@
 # Sets palette variables for the given theme name.
 # Each variable follows the pattern: C_<TOKEN>_<L|D> and C_<TOKEN>_<L|D>_HEX
 # where L = light mode, D = dark mode.
+# Every palette sets the full light/dark token set (matching m3_engine.js
+# output), so some tokens such as C_SCRIM_D are intentionally unused.
+# shellcheck disable=SC2034
 _set_theme_palette() {
     local theme="$1"
     case "$theme" in
@@ -817,8 +820,7 @@ _set_theme_palette() {
             local engine_path
             engine_path="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../m3_engine.js"
             local js_output
-            js_output=$(osascript -l JavaScript "$engine_path" "#${PRIMARY_COLOR_HEX}" 2>&1)
-            if [ $? -ne 0 ]; then
+            if ! js_output=$(osascript -l JavaScript "$engine_path" "#${PRIMARY_COLOR_HEX}" 2>&1); then
                 print_error "Failed to generate color palette from #${PRIMARY_COLOR_HEX}"
                 print_error "$js_output"
                 exit 1
