@@ -12,7 +12,7 @@
 - 📦 **Zero Dependencies** — Pure bash, runs on macOS with native tools (osascript for M3 colors)
 - 🚀 **XcodeGen Integration** — Project configuration as code (`project.yml`)
 - 🚀 **Fastlane Automation** — Optional Fastlane setup for certificates, IPA builds, and TestFlight uploads
-- 🤖 **Claude Code Hooks** — `.claude/` hooks that auto-format Swift files and keep the Xcode project in sync with `project.yml`
+- 🤖 **Claude Code Ready** — a lean `CLAUDE.md`, path-scoped rules in `.claude/rules/` that load only for the area Claude is working in, and hooks that auto-format Swift files and keep the Xcode project in sync with `project.yml`
 - 🎯 **CLI Support** — Interactive mode, defaults mode, or full parameter injection for automation
 - 💅 **Beautiful UI** — Color-coded prompts with icons and enhanced formatting
 
@@ -162,14 +162,22 @@ The generator features a beautiful color-coded interface:
 MyApp/
 ├── project.yml                          # XcodeGen configuration (source of truth)
 ├── .gitignore
-├── CLAUDE.md                            # AI assistant instructions
+├── CLAUDE.md                            # Lean Claude Code memory (commands, rules, code map)
 ├── README.md                            # Project documentation
 ├── .swift-format                        # swift-format config matching the generated code style
 ├── .claude/                             # Claude Code configuration
 │   ├── settings.json                    # Hook registration (PostToolUse + Stop)
-│   └── hooks/
-│       ├── format-swift.sh              # Formats edited .swift files (xcrun swift-format)
-│       └── xcodegen.sh                  # Runs xcodegen generate at end of each turn
+│   ├── hooks/
+│   │   ├── format-swift.sh              # Formats edited .swift files (xcrun swift-format)
+│   │   └── xcodegen.sh                  # Runs xcodegen generate at end of each turn
+│   └── rules/                           # Path-scoped rules, loaded per area
+│       ├── network.md                   # Services, endpoints, NetworkClient
+│       ├── testing.md                   # Unit and UI tests
+│       ├── xcodegen.md                  # project.yml
+│       ├── configuration.md             # xcconfig values and secrets
+│       ├── swiftui.md                   # Views, view models, colors, accessibility
+│       ├── swift-concurrency.md         # Swift 6 only
+│       └── fastlane.md                  # Fastlane only
 ├── Gemfile                              # Fastlane dependencies (optional)
 ├── scripts/                             # Developer-friendly wrapper scripts (optional)
 │   ├── setup.sh                         # Install deps & generate Xcode project
@@ -352,6 +360,22 @@ The Stop hook only runs after a turn ends, so the generated `CLAUDE.md` tells Cl
 
 Both hooks exit silently when `swift-format` or `xcodegen` is not installed, so they never block contributors without those tools. To avoid an endless loop, `xcodegen.sh` only blocks Claude once per turn; a repeated failure is surfaced as a non-blocking error. Per-developer overrides belong in `.claude/settings.local.json`, which the generated `.gitignore` excludes.
 
+### Claude Code Rules
+
+Every generated project also ships a short `CLAUDE.md` (about 45–55 lines, always loaded) and [path-scoped rules](https://code.claude.com/docs/en/memory) in `.claude/rules/`. Each rule has `paths:` frontmatter and loads only when Claude reads or edits a matching file, so area-specific guidance costs no context until it's needed:
+
+| Rule | Loads for | Generated |
+|------|-----------|-----------|
+| `network.md` | `Sources/Core/Network`, `Services`, `Models` | always |
+| `testing.md` | `Tests/`, `UITests/` | always (Swift Testing or XCTest wording per Swift version) |
+| `xcodegen.md` | `project.yml` | always |
+| `configuration.md` | `Sources/Configuration/`, `Configuration.swift` | always |
+| `swiftui.md` | `Sources/Modules/`, `Sources/*.swift` | always (`@Observable` for iOS 17+, `ObservableObject` below) |
+| `swift-concurrency.md` | any `.swift` file | Swift 6 only |
+| `fastlane.md` | `fastlane/`, `scripts/`, `Gemfile` | Fastlane only |
+
+The content follows your choices: disabled QA/Dev targets and Fastlane are never mentioned. Rules need Claude Code v2.1.84+ (v2.1.288+ recommended, so rules also load when Claude creates a file).
+
 ### Testing
 
 Generated projects include test targets with mock implementations:
@@ -359,7 +383,7 @@ Generated projects include test targets with mock implementations:
 **Swift Testing (Swift 6):**
 ```swift
 @Test func testFetchSamplesSuccess() async throws {
-    mockNetworkClient.mockResponse = [/* test data */]
+    mockNetworkClient.mockResponse = [ItemResponse(id: "1", name: "Item", description: "")]  // the decoded DTO type
     let result = try await sut.fetchSamples()
     #expect(result.count == 1)
 }
@@ -368,7 +392,7 @@ Generated projects include test targets with mock implementations:
 **XCTest (Swift 5):**
 ```swift
 func testFetchSamplesSuccess() async throws {
-    mockNetworkClient.mockResponse = [/* test data */]
+    mockNetworkClient.mockResponse = [ItemResponse(id: "1", name: "Item", description: "")]  // the decoded DTO type
     let result = try await sut.fetchSamples()
     XCTAssertEqual(result.count, 1)
 }
@@ -397,7 +421,8 @@ ios-start-script/
 │       ├── claude_md.sh
 │       ├── readme.sh              # Project README
 │       ├── fastlane.sh            # Fastlane automation & scripts
-│       └── claude_hooks.sh        # Claude Code hooks (.claude/)
+│       ├── claude_hooks.sh        # Claude Code hooks (.claude/)
+│       └── claude_rules.sh        # Claude Code rules (.claude/rules/)
 └── CLAUDE.md                      # Project instructions
 ```
 
