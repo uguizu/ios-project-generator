@@ -4,6 +4,15 @@
 generate_project_yml() {
     local base_dir="$1"
 
+    # Swift 6: Approachable Concurrency (SE-0461 and related features) makes
+    # nonisolated async functions run on the caller's actor, so a @MainActor
+    # view model can await a non-Sendable service without a data-race error.
+    # Project-level so it applies to app, unit test and UI test targets.
+    local swift6_settings=""
+    if [[ "$SWIFT_VERSION" == "6" ]]; then
+        swift6_settings=$'\n    SWIFT_APPROACHABLE_CONCURRENCY: YES'
+    fi
+
     # Base project settings + Production target
     cat <<EOF > "${base_dir}/project.yml"
 name: ${PROJECT_NAME}
@@ -14,7 +23,7 @@ configs:
 
 settings:
   base:
-    SWIFT_VERSION: "${SWIFT_VERSION}"
+    SWIFT_VERSION: "${SWIFT_VERSION}"${swift6_settings}
     IPHONEOS_DEPLOYMENT_TARGET: "${DEPLOYMENT_TARGET}"
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: 1
