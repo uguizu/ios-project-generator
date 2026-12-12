@@ -24,7 +24,7 @@ jobs:
         run: shellcheck --version
 
       - name: Lint shell scripts
-        run: shellcheck generate.sh lib/*.sh lib/templates/*.sh
+        run: shellcheck generate.sh lib/*.sh lib/templates/*.sh .github/scripts/*.sh
 
   generate:
     name: generate + xcodegen
@@ -51,8 +51,41 @@ jobs:
             exit 1
           fi
 
+      - name: Check Claude Code rules (defaults)
+        run: |
+          .github/scripts/check-claude-rules.sh "$PROJECT_DIR" \
+            "configuration fastlane network swift-concurrency swiftui testing xcodegen"
+
       - name: Run xcodegen
         working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          xcodegen generate
+          test -d MyApp.xcodeproj || { echo "::error::MyApp.xcodeproj was not generated"; exit 1; }
+
+      # Every optional feature off: rules and docs must not mention disabled targets,
+      # Fastlane, or Swift 6-only guidance.
+      - name: Generate minimal variant
+        run: |
+          OUTPUT_DIR="${RUNNER_TEMP}/generated-minimal"
+          mkdir -p "$OUTPUT_DIR"
+          ./generate.sh --defaults --fastlane no --qa-target no --dev-target no --swift-version 5 \
+            --output-dir "$OUTPUT_DIR" < /dev/null
+          echo "MINIMAL_PROJECT_DIR=${OUTPUT_DIR}/MyApp" >> "$GITHUB_ENV"
+
+      - name: Check Claude Code rules (minimal variant)
+        run: |
+          .github/scripts/check-claude-rules.sh "$MINIMAL_PROJECT_DIR" \
+            "configuration network swiftui testing xcodegen" \
+            'MyAppQA|MyAppDev|QA\.xcconfig|Development\.xcconfig|[Ff]astlane|testflight|@Test|#expect|Approachable'
+          for f in fastlane.md swift-concurrency.md; do
+            if [ -e "${MINIMAL_PROJECT_DIR}/.claude/rules/${f}" ]; then
+              echo "::error::${f} must not be generated in the minimal variant"
+              exit 1
+            fi
+          done
+
+      - name: Run xcodegen (minimal variant)
+        working-directory: ${{ env.MINIMAL_PROJECT_DIR }}
         run: |
           xcodegen generate
           test -d MyApp.xcodeproj || { echo "::error::MyApp.xcodeproj was not generated"; exit 1; }
