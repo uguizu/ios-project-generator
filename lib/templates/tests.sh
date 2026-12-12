@@ -117,10 +117,16 @@ EOF
 generate_ui_tests() {
     local base_dir="$1"
 
+    # Swift 6: XCUIApplication is main-actor isolated, so the test class must be too.
+    local ui_test_isolation=""
+    if [[ "$SWIFT_VERSION" == "6" ]]; then
+        ui_test_isolation=$'@MainActor\n'
+    fi
+
     cat <<EOF > "${base_dir}/UITests/${PROJECT_NAME}UITests/${PROJECT_NAME}UITests.swift"
 import XCTest
 
-final class ${PROJECT_NAME}UITests: XCTestCase {
+${ui_test_isolation}final class ${PROJECT_NAME}UITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
