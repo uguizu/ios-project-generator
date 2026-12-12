@@ -274,8 +274,21 @@ set -euo pipefail
 #
 # Usage:
 #   ./scripts/build.sh                    # Build Production target
+SCRIPT
+
+    if [[ "$QA_TARGET" == "yes" ]]; then
+        cat <<SCRIPT >> "${base_dir}/scripts/build.sh"
 #   ./scripts/build.sh ${PROJECT_NAME}QA  # Build QA target
+SCRIPT
+    fi
+
+    if [[ "$DEV_TARGET" == "yes" ]]; then
+        cat <<SCRIPT >> "${base_dir}/scripts/build.sh"
 #   ./scripts/build.sh ${PROJECT_NAME}Dev # Build Development target
+SCRIPT
+    fi
+
+    cat <<SCRIPT >> "${base_dir}/scripts/build.sh"
 # ─────────────────────────────────────────────────────────────────────────────
 
 TARGET="\${1:-${PROJECT_NAME}}"
@@ -304,8 +317,21 @@ set -euo pipefail
 #
 # Usage:
 #   ./scripts/testflight.sh                    # Upload Production target
+SCRIPT
+
+    if [[ "$QA_TARGET" == "yes" ]]; then
+        cat <<SCRIPT >> "${base_dir}/scripts/testflight.sh"
 #   ./scripts/testflight.sh ${PROJECT_NAME}QA  # Upload QA target
+SCRIPT
+    fi
+
+    if [[ "$DEV_TARGET" == "yes" ]]; then
+        cat <<SCRIPT >> "${base_dir}/scripts/testflight.sh"
 #   ./scripts/testflight.sh ${PROJECT_NAME}Dev # Upload Development target
+SCRIPT
+    fi
+
+    cat <<SCRIPT >> "${base_dir}/scripts/testflight.sh"
 # ─────────────────────────────────────────────────────────────────────────────
 
 TARGET="\${1:-${PROJECT_NAME}}"
