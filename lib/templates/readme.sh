@@ -91,10 +91,9 @@ Before using the build/upload scripts, you need to configure signing:
 \`\`\`bash
 # Build Production IPA
 ./scripts/build.sh
-
-# Build a specific target
-./scripts/build.sh ${PROJECT_NAME}QA
-./scripts/build.sh ${PROJECT_NAME}Dev
+EOF
+        _readme_target_examples "$base_dir" build
+        cat <<EOF >> "${base_dir}/README.md"
 \`\`\`
 
 The IPA file is saved to the \`./build/\` directory.
@@ -104,10 +103,9 @@ The IPA file is saved to the \`./build/\` directory.
 \`\`\`bash
 # Upload Production to TestFlight
 ./scripts/testflight.sh
-
-# Upload a specific target
-./scripts/testflight.sh ${PROJECT_NAME}QA
-./scripts/testflight.sh ${PROJECT_NAME}Dev
+EOF
+        _readme_target_examples "$base_dir" testflight
+        cat <<EOF >> "${base_dir}/README.md"
 \`\`\`
 EOF
     fi
@@ -162,20 +160,51 @@ UITests/                                  # UI tests
 xcodegen generate
 
 # Build from command line
-xcodebuild -scheme ${PROJECT_NAME} -configuration Debug build
+xcodebuild -scheme ${PROJECT_NAME} -destination 'generic/platform=iOS Simulator' build
 
-# Run tests
-xcodebuild -scheme ${PROJECT_NAME} -configuration Debug \\
-  -destination 'platform=iOS Simulator,name=iPhone 16' test
+# Run tests on a simulator (find a UDID with: xcrun simctl list devices available)
+xcodebuild test -scheme ${PROJECT_NAME} -destination 'platform=iOS Simulator,id=<UDID>'
 \`\`\`
 
 ## Claude Code Integration
 
-This project includes [Claude Code](https://claude.com/claude-code) hooks under \`.claude/\` that automate two routine tasks while editing:
+This project includes [Claude Code](https://claude.com/claude-code) configuration:
+
+- \`CLAUDE.md\` — short project memory loaded in every session: commands, hard rules, where code goes.
+- \`.claude/rules/\` — path-scoped rules (networking, tests, \`project.yml\`, xcconfig, SwiftUI, and more). Each one loads only when Claude works on files in its area, so the always-loaded context stays small.
+
+Claude Code rules need v2.1.84+, v2.1.288+ recommended.
+
+The hooks automate two routine tasks while editing:
 
 - **Swift formatting** — \`.swift\` files are formatted in place via \`xcrun swift-format\` after every edit (PostToolUse hook), using the project-root \`.swift-format\` config (4-space indent, 120 columns) so only edited code changes. The same config applies if you run \`swift-format\` yourself.
 - **Xcode project regeneration** — \`xcodegen generate --use-cache\` runs once after each Claude turn ends (Stop hook), so the \`.xcodeproj\` stays in sync after any \`project.yml\` edit or new source file. It is skipped when nothing relevant changed.
 
 Both hooks fail silently if their underlying tool isn't installed, so contributors who don't use Claude Code (or don't have \`xcodegen\` / \`swift-format\` available) are unaffected. See \`CLAUDE.md\` for details.
 EOF
+}
+
+# Appends "# <Verb> a specific target" examples for the enabled QA/Dev targets.
+_readme_target_examples() {
+    local base_dir="$1"
+    local script="$2"
+
+    if [[ "$QA_TARGET" != "yes" && "$DEV_TARGET" != "yes" ]]; then
+        return 0
+    fi
+
+    {
+        echo ""
+        if [[ "$script" == "build" ]]; then
+            echo "# Build a specific target"
+        else
+            echo "# Upload a specific target"
+        fi
+        if [[ "$QA_TARGET" == "yes" ]]; then
+            echo "./scripts/${script}.sh ${PROJECT_NAME}QA"
+        fi
+        if [[ "$DEV_TARGET" == "yes" ]]; then
+            echo "./scripts/${script}.sh ${PROJECT_NAME}Dev"
+        fi
+    } >> "${base_dir}/README.md"
 }
